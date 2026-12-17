@@ -7,7 +7,8 @@
 - name: install build dependencies for batman-adv kernel module
   apt:
     name:
-      - "linux-headers-{{ kernel_header_version }}" # todo fix kernel header version to install
+      - "linux-headers-{{ ansible_kernel }}"
+      - "linux-headers-{{ kernel_header_version }}"
       - "build-essential"
       - "dkms"
     state: present
@@ -18,10 +19,24 @@
     creates: "/usr/src/batman-adv-{{ batman_version }}/"
     dest: /usr/src/
     validate_certs: no
+# Debian backports linux/sprintf.h into older kernels (e.g. 6.1.195); batman-adv's
+# compat header only includes it from 6.6 on, which breaks the build there.
+- name: use kernel sprintf.h whenever it exists
+  replace:
+    path: "/usr/src/batman-adv-{{ batman_version }}/compat-include/linux/sprintf.h"
+    regexp: '^#if LINUX_VERSION_IS_GEQ\(6, 6, 0\)$'
+    replace: '#if __has_include_next(<linux/sprintf.h>)'
 - name: add batman-adv dkms config
   template:
     src: batman-adv.dkms.conf
     dest: "/usr/src/batman-adv-{{ batman_version }}/dkms.conf"
+- name: remove other batman-adv versions from dkms
+  shell: |
+    for v in $(dkms status -m batman-adv | sed -E 's#^batman-adv[/, ]+([^,: ]+).*#\1#' | sort -u); do
+      if [ "$v" != "{{ batman_version }}" ]; then dkms remove "batman-adv/$v" --all && echo "removed $v"; fi
+    done
+  register: dkms_cleanup
+  changed_when: "'removed' in dkms_cleanup.stdout"
 - name: add batman-adv dkms support
   command: dkms add -m batman-adv -v {{ batman_version }}
   register: ret

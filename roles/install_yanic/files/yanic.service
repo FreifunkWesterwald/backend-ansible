@@ -1,5 +1,7 @@
 [Unit]
 Description=yanic
+After=network-online.target influxdb.service
+Wants=network-online.target
 
 [Service]
 Type=simple

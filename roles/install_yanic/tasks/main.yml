@@ -3,19 +3,31 @@
     name:
       - git
     state: present
+- name: get installed go version
+  command: /usr/local/go/bin/go version
+  register: go_installed
+  failed_when: false
+  changed_when: false
 - name: install go
-  command:
-    cmd: |
-      cd /usr/local/
-      wget https://dl.google.com/go/go1.19.5.linux-amd64.tar.gz -O go-release-linux-amd64.tar.gz
-      tar xvf go-release-linux-amd64.tar.gz
-      rm go-release-linux-amd64.tar.gz
-    creates: /usr/local/go
+  shell: |
+    set -e
+    cd /usr/local/
+    wget -q https://dl.google.com/go/go{{ go_version }}.linux-amd64.tar.gz -O go-release-linux-amd64.tar.gz
+    rm -rf /usr/local/go
+    tar xf go-release-linux-amd64.tar.gz
+    rm go-release-linux-amd64.tar.gz
+  when: ("go" ~ go_version ~ " ") not in go_installed.stdout | default('')
+- name: get installed yanic version
+  shell: /usr/local/go/bin/go version -m /opt/go/bin/yanic | awk '$1 == "mod" {print $3}'
+  register: yanic_installed
+  failed_when: false
+  changed_when: false
 - name: get yanic package
-  shell: go install github.com/FreifunkBremen/yanic@latest
+  command: /usr/local/go/bin/go install github.com/FreifunkBremen/yanic@{{ yanic_version }}
   environment:
-    GOPATH: "/opt/go/"
-    PATH: "$PATH:/usr/local/go/bin:$GOPATH/bin"
+    GOPATH: /opt/go
+  when: yanic_installed.stdout != yanic_version
+  register: yanic_build
 
 - name: add yanic user
   user:
@@ -49,4 +61,4 @@
     name: yanic.service
     daemon_reload: yes
     enabled: yes
-    state: started
+    state: "{{ yanic_build.changed | ternary('restarted', 'started') }}"
