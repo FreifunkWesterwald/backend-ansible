@@ -35,3 +35,21 @@
     regexp: 'auth-enabled ='
     line: '  auth-enabled = true'
   notify: restart influxdb
+
+- name: disable http access log
+  community.general.ini_file:
+    path: /etc/influxdb/influxdb.conf
+    section: http
+    option: log-enabled
+    value: "false"
+  notify: restart influxdb
+
+- name: set retention on default policy
+  community.general.influxdb_retention_policy:
+    database_name: "{{ influx.db }}"
+    policy_name: autogen
+    duration: "{{ influx.retention | default('52w') }}"
+    replication: 1
+    default: true
+    username: "{{ influx.admin.username }}"
+    password: "{{ influx.admin.password }}"
