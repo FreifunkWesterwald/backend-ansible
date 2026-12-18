@@ -11,31 +11,32 @@
   apt:
     name:
       - nodejs
-      - yarnpkg
+      - npm
       - nginx
 - name: clone meshviewer
   git:
     repo: https://github.com/ffrgb/meshviewer.git
     dest: /opt/meshviewer/
     force: yes
+# Debian's yarnpkg is yarn 4 from trixie on, which cannot install meshviewer's
+# yarn v1 lockfile.
+- name: install yarn classic
+  community.general.npm:
+    name: yarn
+    version: 1.22.22
+    global: true
 - name: install yarn packages based on package.json
   yarn:
-    executable: /usr/bin/yarnpkg
+    executable: /usr/local/bin/yarn
     path: /opt/meshviewer/
-  # https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=933229
-  environment:
-    NODE_PATH: /usr/lib/nodejs:/usr/share/nodejs
 - name: add meshviewer config
   copy:
     src: meshviewer.conf.js
     dest: /opt/meshviewer/config.js
 - name: build meshviewer
   shell:
-    cmd: yarnpkg gulp
+    cmd: /usr/local/bin/yarn gulp
     chdir: /opt/meshviewer
-  # https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=933229
-  environment:
-    NODE_PATH: /usr/lib/nodejs:/usr/share/nodejs
 - name: copy meshviewer page content
   copy:
     remote_src: yes
